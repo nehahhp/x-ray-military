@@ -1,5 +1,4 @@
 import {
-  START_AGE,
   FULL_END_AGE,
   INVESTMENT_RETURN,
   careerPaths,
@@ -15,39 +14,32 @@ import type {
 } from '../types/financial'
 import { formatMoney } from './formatMoney'
 import {
+  getChoiceMonthlyCostAtAge,
+  isChoiceActiveAtAge,
+} from './choiceDuration'
+import {
   calculatePensionMonthly,
   getPostMilitaryIncome,
   getSpouseIncomeAtAge,
 } from './incomeModel'
 import { runMonteCarlo } from './monteCarlo'
+import { applyWealthAllocation, totalNetWorth } from './wealthAllocator'
 
 export { formatMoney, formatCompactMoney, formatChartAxis, pickChartScale } from './formatMoney'
+export {
+  getChoiceDurationYears,
+  getChoiceEndAge,
+  isChoiceActiveAtAge,
+  formatChoiceDuration,
+} from './choiceDuration'
 
-export function getViewEndAge(viewMode: ViewMode): number {
+export function getGraphStartAge(state: ScenarioState): number {
+  return state.assumptions.serviceStartAge
+}
+
+export function getViewEndAge(viewMode: ViewMode, graphStartAge: number): number {
   if (viewMode === 'full') return FULL_END_AGE
-  return Math.min(FULL_END_AGE, START_AGE + Number(viewMode))
-}
-
-export function getChoiceDurationYears(type: LifeChoice['type']): number | null {
-  const durations: Partial<Record<LifeChoice['type'], number>> = {
-    college: 4,
-    car: 5,
-    child: 18,
-    emergency: 1,
-    spouse_pause_work: 2,
-  }
-  return durations[type] ?? null
-}
-
-export function isChoiceActiveAtAge(choice: LifeChoice, age: number): boolean {
-  if (age < choice.age) return false
-  if (!choice.durationYears) return true
-  return age < choice.age + choice.durationYears
-}
-
-export function getChoiceEndAge(choice: LifeChoice): number | null {
-  if (!choice.durationYears) return null
-  return choice.age + choice.durationYears
+  return Math.min(FULL_END_AGE, graphStartAge + Number(viewMode))
 }
 
 function getActiveDutyIncomeAtAge(
@@ -73,7 +65,7 @@ function getActiveDutyIncomeAtAge(
 function getChoiceExpensesAtAge(choices: LifeChoice[], age: number): number {
   return choices
     .filter((choice) => isChoiceActiveAtAge(choice, age))
-    .reduce((sum, choice) => sum + choice.monthlyCost, 0)
+    .reduce((sum, choice) => sum + getChoiceMonthlyCostAtAge(choice, age), 0)
 }
 
 function buildAnnualRow(
@@ -160,9 +152,11 @@ function buildAnnualRow(
 }
 
 export function computeProjection(state: ScenarioState): FinancialProjection {
-  const endAge = getViewEndAge(state.viewMode)
+  const startAge = getGraphStartAge(state)
+  const endAge = getViewEndAge(state.viewMode, startAge)
   const rows: AnnualRow[] = []
-  let projectedNetWorth = 0
+  let cashReserves = 0
+  let investedBalance = 0
   let lifetimeIncome = 0
   let lifetimeExpenses = 0
   let yearsWithNegativeCashflow = 0
@@ -181,7 +175,7 @@ export function computeProjection(state: ScenarioState): FinancialProjection {
     state.assumptions.pensionMonthlyOverride,
   )
 
-  for (let age = START_AGE; age <= endAge; age++) {
+  for (let age = startAge; age <= endAge; age++) {
     const partial = buildAnnualRow(
       state,
       age,
@@ -198,10 +192,20 @@ export function computeProjection(state: ScenarioState): FinancialProjection {
     const annualNetCash = partial.annualNetBeforeGrowth
 
     const investmentGrowth =
-      projectedNetWorth > 0 ? projectedNetWorth * INVESTMENT_RETURN : 0
+      investedBalance > 0 ? investedBalance * INVESTMENT_RETURN : 0
+    investedBalance += investmentGrowth
 
-    projectedNetWorth =
-      projectedNetWorth + investmentGrowth + annualNetCash + partial.annualTsp
+    const allocated = applyWealthAllocation(
+      cashReserves,
+      investedBalance,
+      annualNetCash,
+      partial.annualTsp,
+      state.assumptions.emergencyFundTarget,
+    )
+    cashReserves = allocated.cashReserves
+    investedBalance = allocated.investedBalance
+
+    const projectedNetWorth = totalNetWorth(cashReserves, investedBalance)
 
     if (netCash < 0) {
       yearsWithNegativeCashflow++
@@ -220,10 +224,11 @@ export function computeProjection(state: ScenarioState): FinancialProjection {
   }
 
   const finalRow = rows[rows.length - 1]
-  const monteCarlo = runMonteCarlo(state, endAge, pensionMonthly)
+  const monteCarlo = runMonteCarlo(state, startAge, endAge, pensionMonthly)
 
   return {
     rows,
+    startAge,
     endAge,
     firstNegativeAge,
     yearsWithNegativeCashflow,
@@ -239,10 +244,11 @@ export function computeProjection(state: ScenarioState): FinancialProjection {
 
 export function getCashflowBreakdown(
   state: ScenarioState,
-  age: number = START_AGE,
+  age?: number,
 ): CashflowBreakdownLine[] {
   const projection = computeProjection({ ...state, viewMode: 'full' })
-  const row = projection.rows.find((r) => r.age === age) ?? projection.rows[0]
+  const targetAge = age ?? projection.startAge
+  const row = projection.rows.find((r) => r.age === targetAge) ?? projection.rows[0]
   if (!row) return []
 
   const lines: CashflowBreakdownLine[] = [

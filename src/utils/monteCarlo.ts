@@ -1,16 +1,17 @@
-import { START_AGE } from '../data/careerPaths'
 import {
   INVESTMENT_RETURN,
   MARKET_VOLATILITY,
   MONTE_CARLO_SIMULATIONS,
 } from '../data/constants'
+import { careerPaths } from '../data/careerPaths'
 import type { MonteCarloResult, ScenarioState } from '../types/financial'
+import { getChoiceMonthlyCostAtAge, isChoiceActiveAtAge } from './choiceDuration'
 import {
   calculatePensionMonthly,
   getPostMilitaryIncome,
   getSpouseIncomeAtAge,
 } from './incomeModel'
-import { careerPaths } from '../data/careerPaths'
+import { applyWealthAllocation, totalNetWorth } from './wealthAllocator'
 
 function randomNormal(mean: number, stdDev: number): number {
   const u1 = Math.random()
@@ -36,13 +37,15 @@ function getActiveDutyIncome(state: ScenarioState, age: number): number {
 
 function simulateNetWorthPath(
   state: ScenarioState,
+  startAge: number,
   endAge: number,
   pensionMonthly: number,
   useRandomReturns: boolean,
 ): number {
-  let netWorth = 0
+  let cashReserves = 0
+  let investedBalance = 0
 
-  for (let age = START_AGE; age <= endAge; age++) {
+  for (let age = startAge; age <= endAge; age++) {
     const activeDuty = getActiveDutyIncome(state, age)
     const militaryPension =
       age >= state.assumptions.militaryRetirementAge ? pensionMonthly : 0
@@ -73,12 +76,8 @@ function simulateNetWorthPath(
       housing
 
     const choiceExpenses = state.choices
-      .filter((c) => {
-        if (age < c.age) return false
-        if (!c.durationYears) return true
-        return age < c.age + c.durationYears
-      })
-      .reduce((s, c) => s + c.monthlyCost, 0)
+      .filter((c) => isChoiceActiveAtAge(c, age))
+      .reduce((s, c) => s + getChoiceMonthlyCostAtAge(c, age), 0)
 
     const medicare =
       age >= state.assumptions.medicareStartAge
@@ -94,11 +93,21 @@ function simulateNetWorthPath(
       ? randomNormal(INVESTMENT_RETURN, MARKET_VOLATILITY)
       : INVESTMENT_RETURN
 
-    const growth = netWorth > 0 ? netWorth * annualReturn : 0
-    netWorth = netWorth + growth + annualNet + annualTsp
+    const growth = investedBalance > 0 ? investedBalance * annualReturn : 0
+    investedBalance += growth
+
+    const allocated = applyWealthAllocation(
+      cashReserves,
+      investedBalance,
+      annualNet,
+      annualTsp,
+      state.assumptions.emergencyFundTarget,
+    )
+    cashReserves = allocated.cashReserves
+    investedBalance = allocated.investedBalance
   }
 
-  return netWorth
+  return totalNetWorth(cashReserves, investedBalance)
 }
 
 function percentile(sorted: number[], p: number): number {
@@ -108,6 +117,7 @@ function percentile(sorted: number[], p: number): number {
 
 export function runMonteCarlo(
   state: ScenarioState,
+  startAge: number,
   endAge: number,
   pensionMonthly?: number,
 ): MonteCarloResult {
@@ -120,7 +130,7 @@ export function runMonteCarlo(
   const results: number[] = []
 
   for (let i = 0; i < MONTE_CARLO_SIMULATIONS; i++) {
-    results.push(simulateNetWorthPath(state, endAge, pension, true))
+    results.push(simulateNetWorthPath(state, startAge, endAge, pension, true))
   }
 
   results.sort((a, b) => a - b)

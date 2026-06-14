@@ -10,14 +10,12 @@ import {
   YAxis,
 } from 'recharts'
 import type { ChoiceType, FinancialProjection, LifeChoice } from '../types/financial'
-import { START_AGE } from '../data/careerPaths'
-import { formatMoney, formatChartAxis, pickChartScale, getViewEndAge } from '../utils/financialModel'
+import { formatMoney, formatChartAxis, pickChartScale } from '../utils/financialModel'
 import { Card, CardHeader } from './ui/Card'
 
 interface TimelineChartProps {
   projection: FinancialProjection
   choices: LifeChoice[]
-  viewMode: import('../types/financial').ViewMode
   onDropChoice: (type: ChoiceType, age: number) => void
   onMoveChoice: (id: string, age: number) => void
 }
@@ -25,12 +23,12 @@ interface TimelineChartProps {
 export function TimelineChart({
   projection,
   choices,
-  viewMode,
   onDropChoice,
   onMoveChoice,
 }: TimelineChartProps) {
   const [movingId, setMovingId] = useState<string | null>(null)
-  const endAge = getViewEndAge(viewMode)
+  const startAge = projection.startAge
+  const endAge = projection.endAge
 
   const chartData = useMemo(
     () =>
@@ -54,8 +52,8 @@ export function TimelineChart({
 
   const ageFromEvent = (clientX: number, rect: DOMRect): number => {
     const pct = (clientX - rect.left) / rect.width
-    const age = START_AGE + pct * (endAge - START_AGE)
-    return Math.max(START_AGE, Math.min(endAge, Math.round(age)))
+    const age = startAge + pct * (endAge - startAge)
+    return Math.max(startAge, Math.min(endAge, Math.round(age)))
   }
 
   return (
@@ -89,8 +87,8 @@ export function TimelineChart({
             <XAxis
               dataKey="age"
               type="number"
-              domain={[START_AGE, endAge]}
-              tickCount={Math.min(endAge - START_AGE + 1, 8)}
+              domain={[startAge, endAge]}
+              tickCount={Math.min(endAge - startAge + 1, 8)}
               tick={{ fontSize: 11, fill: '#525252' }}
               axisLine={{ stroke: '#e0e0e0' }}
             />
@@ -140,7 +138,7 @@ export function TimelineChart({
 
         <div className="pointer-events-none absolute inset-0 top-6">
           {visibleChoices.map((choice) => {
-            const pct = (choice.age - START_AGE) / (endAge - START_AGE)
+            const pct = (choice.age - startAge) / (endAge - startAge)
             return (
               <button
                 key={choice.id}

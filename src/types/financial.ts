@@ -33,11 +33,13 @@ export interface LifeChoice {
   monthlyCost: number
   costLabel: string
   spouseIncome?: number
-  /** Income to restore after spouse_pause_work ends */
+  /** Income to restore after spouse_pause_work ends (legacy saves) */
   resumeSpouseIncome?: number
-  durationYears?: number | null
-  /** Survivor benefit after loss_of_spouse (illustrative) */
+  /** Survivor benefit after loss_of_spouse (legacy saves) */
   survivorBenefitMonthly?: number
+  durationYears?: number | null
+  /** Emergency and other short events — duration in months */
+  durationMonths?: number | null
 }
 
 export interface MilitaryAssumptions {
@@ -114,6 +116,7 @@ export interface MonteCarloResult {
 
 export interface FinancialProjection {
   rows: AnnualRow[]
+  startAge: number
   endAge: number
   firstNegativeAge: number | null
   yearsWithNegativeCashflow: number

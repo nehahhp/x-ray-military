@@ -49,13 +49,13 @@ export function getSpouseIncomeAtAge(
         pausedUntilAge = null
         break
       case 'spouse_starts_work':
-        if (isMarried) spouseIncome = event.spouseIncome ?? 0
+        spouseIncome = event.spouseIncome ?? 0
         break
       case 'spouse_income_change':
-        if (isMarried) spouseIncome = event.spouseIncome ?? spouseIncome
+        spouseIncome = event.spouseIncome ?? spouseIncome
         break
       case 'spouse_stops_work':
-        if (isMarried) spouseIncome = 0
+        spouseIncome = 0
         pausedUntilAge = null
         break
       case 'spouse_pause_work':

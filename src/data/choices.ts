@@ -98,13 +98,7 @@ export const choiceDefinitions: Record<ChoiceType, ChoiceDefinition> = {
     label: 'Emergency',
     icon: '🚑',
     category: 'financial',
-    defaultDurationYears: 1,
-    durationLabel: '1 year',
-    presets: [
-      { name: 'Small emergency', description: 'Minor repair or medical bill', monthlyCost: 300 },
-      { name: 'Medium emergency', description: 'Bigger unexpected expense', monthlyCost: 800 },
-      { name: 'Major emergency', description: 'Large ongoing emergency cost', monthlyCost: 2000 },
-    ],
+    presets: [],
   },
   spouse_starts_work: {
     type: 'spouse_starts_work',
@@ -112,11 +106,7 @@ export const choiceDefinitions: Record<ChoiceType, ChoiceDefinition> = {
     icon: '💼',
     category: 'spouse',
     incomeOnly: true,
-    presets: [
-      { name: 'Part-time', description: 'Spouse begins part-time work', monthlyCost: 0, spouseIncome: 1500 },
-      { name: 'Full-time', description: 'Spouse begins full-time work', monthlyCost: 0, spouseIncome: 3000 },
-      { name: 'Professional', description: 'Higher-earning spouse career', monthlyCost: 0, spouseIncome: 5000 },
-    ],
+    presets: [],
   },
   spouse_stops_work: {
     type: 'spouse_stops_work',
@@ -124,9 +114,7 @@ export const choiceDefinitions: Record<ChoiceType, ChoiceDefinition> = {
     icon: '🏠',
     category: 'spouse',
     incomeOnly: true,
-    presets: [
-      { name: 'Stays home', description: 'Spouse leaves workforce', monthlyCost: 0, spouseIncome: 0 },
-    ],
+    presets: [],
   },
   spouse_income_change: {
     type: 'spouse_income_change',
@@ -180,9 +168,10 @@ export const lifeChoiceTypes = (Object.keys(choiceDefinitions) as ChoiceType[]).
   (t) => choiceDefinitions[t].category === 'life',
 )
 
-export const spouseChoiceTypes = (Object.keys(choiceDefinitions) as ChoiceType[]).filter(
-  (t) => choiceDefinitions[t].category === 'spouse',
-)
+export const spouseChoiceTypes: ChoiceType[] = [
+  'spouse_starts_work',
+  'spouse_stops_work',
+]
 
 export const financialChoiceTypes = (Object.keys(choiceDefinitions) as ChoiceType[]).filter(
   (t) => choiceDefinitions[t].category === 'financial',

@@ -69,7 +69,7 @@ export const challenges: ChallengeDefinition[] = [
             age: 32,
             monthlyCost: 800,
             costLabel: 'Medical costs',
-            durationYears: 1,
+            durationMonths: 12,
           }),
       },
       {
@@ -84,7 +84,7 @@ export const challenges: ChallengeDefinition[] = [
             age: 32,
             monthlyCost: 2000,
             costLabel: 'Major medical',
-            durationYears: 1,
+            durationMonths: 12,
           }),
       },
     ],
@@ -135,7 +135,7 @@ export const challenges: ChallengeDefinition[] = [
     options: [
       {
         id: 'pause-and-child',
-        label: 'Spouse pauses work + average childcare',
+        label: 'Spouse stops work + average childcare',
         description: 'Dual impact on income and expenses.',
         apply: (s) => {
           let next = addChoice(s, {
@@ -148,13 +148,13 @@ export const challenges: ChallengeDefinition[] = [
             durationYears: 18,
           })
           next = addChoice(next, {
-            type: 'spouse_pause_work',
-            label: 'Spouse pauses work',
-            icon: '⏸️',
+            type: 'spouse_stops_work',
+            label: 'Spouse stops work',
+            icon: '🏠',
             age: 30,
             monthlyCost: 0,
-            costLabel: 'Childcare pause',
-            durationYears: 2,
+            costLabel: 'Stays home',
+            spouseIncome: 0,
           })
           return next
         },

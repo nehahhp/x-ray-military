@@ -1,15 +1,17 @@
 import type { LifeChoice } from '../types/financial'
-import { formatMoney, getChoiceEndAge, getViewEndAge } from '../utils/financialModel'
+import { formatMoney, formatChoiceDuration, getChoiceEndAge, getViewEndAge } from '../utils/financialModel'
+import { isIncomeOnlyChoice } from '../data/choices'
 import { Card, CardHeader } from './ui/Card'
 
 interface ChoicesListProps {
   choices: LifeChoice[]
   viewMode: import('../types/financial').ViewMode
+  graphStartAge: number
   onRemove: (id: string) => void
 }
 
-export function ChoicesList({ choices, viewMode, onRemove }: ChoicesListProps) {
-  const endAge = getViewEndAge(viewMode)
+export function ChoicesList({ choices, viewMode, graphStartAge, onRemove }: ChoicesListProps) {
+  const endAge = getViewEndAge(viewMode, graphStartAge)
   const sorted = [...choices].sort((a, b) => a.age - b.age)
 
   return (
@@ -27,6 +29,7 @@ export function ChoicesList({ choices, viewMode, onRemove }: ChoicesListProps) {
         <ul className="space-y-3">
           {sorted.map((choice) => {
             const endChoiceAge = getChoiceEndAge(choice)
+            const incomeOnly = isIncomeOnlyChoice(choice.type)
             const outsideView = choice.age > endAge
 
             return (
@@ -48,13 +51,17 @@ export function ChoicesList({ choices, viewMode, onRemove }: ChoicesListProps) {
                         <span className="ml-1 text-xs font-normal text-gray-400">(outside view)</span>
                       )}
                     </p>
-                    <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                      {choice.costLabel}: −{formatMoney(choice.monthlyCost)}/mo
-                    </p>
+                    {!incomeOnly && choice.monthlyCost > 0 && (
+                      <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
+                        {choice.costLabel}: −{formatMoney(choice.monthlyCost)}/mo
+                      </p>
+                    )}
                     {endChoiceAge ? (
                       <p className="text-xs text-gray-500">
-                        {choice.durationYears} yr — ends age {endChoiceAge}
+                        {formatChoiceDuration(choice)} — ends age {endChoiceAge}
                       </p>
+                    ) : incomeOnly ? (
+                      <p className="text-xs text-gray-500">Income change from this age</p>
                     ) : (
                       <p className="text-xs text-gray-500">Ongoing</p>
                     )}
@@ -63,6 +70,9 @@ export function ChoicesList({ choices, viewMode, onRemove }: ChoicesListProps) {
                         Spouse: +{formatMoney(choice.spouseIncome)}/mo
                       </p>
                     ) : null}
+                    {choice.type === 'spouse_stops_work' && (
+                      <p className="text-xs font-medium text-amber-700">Spouse income ends here</p>
+                    )}
                   </div>
                   <button
                     type="button"

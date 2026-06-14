@@ -160,17 +160,22 @@ export function ControlPanel({ scenario, onChange, onReset }: ControlPanelProps)
           </label>
 
           <label>
-            <span className="input-label">Pension override / mo (0 = auto)</span>
+            <span className="input-label">Custom Monthly Pension</span>
             <input
               type="number"
               min={0}
               step={100}
-              value={scenario.assumptions.pensionMonthlyOverride}
+              placeholder="Auto estimate"
+              value={scenario.assumptions.pensionMonthlyOverride || ''}
               onChange={(e) =>
                 updateAssumption('pensionMonthlyOverride', Math.max(0, Number(e.target.value) || 0))
               }
               className="input-field"
             />
+            <span className="mt-1 block text-xs leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+              Leave blank or enter 0 to use the app&apos;s automatic pension estimate. Enter your own
+              monthly pension amount to override.
+            </span>
           </label>
 
           <label className="sm:col-span-2 lg:col-span-3">
@@ -246,7 +251,7 @@ export function ControlPanel({ scenario, onChange, onReset }: ControlPanelProps)
           </label>
 
           <label>
-            <span className="input-label">Emergency fund target</span>
+            <span className="input-label">Emergency Fund Target</span>
             <input
               type="number"
               min={0}
@@ -257,6 +262,11 @@ export function ControlPanel({ scenario, onChange, onReset }: ControlPanelProps)
               }
               className="input-field"
             />
+            <span className="mt-1 block text-xs leading-relaxed" style={{ color: 'var(--color-muted)' }}>
+              Cash savings the app tries to build first before investing extra monthly cashflow. For
+              example, a $10,000 target means surplus goes to cash until that amount is reached, then
+              into investments.
+            </span>
           </label>
 
           <label>

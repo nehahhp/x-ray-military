@@ -57,14 +57,7 @@ export function ChoicePalette({ onDragStart }: ChoicePaletteProps) {
         />
         <ChoiceGroup
           title="Spouse & work"
-          types={[
-            'spouse_starts_work',
-            'spouse_stops_work',
-            'spouse_income_change',
-            'spouse_pause_work',
-            'spouse_returns_work',
-            'loss_of_spouse',
-          ]}
+          types={['spouse_starts_work', 'spouse_stops_work']}
           onDragStart={onDragStart}
         />
         <ChoiceGroup title="Financial shocks" types={['emergency']} onDragStart={onDragStart} />

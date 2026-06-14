@@ -99,7 +99,7 @@ function App() {
             </h2>
             <p className="mt-1 max-w-2xl text-sm sm:text-base" style={{ color: 'var(--color-muted)' }}>
               Model active-duty pay, spouse income, retirement pension, Social Security, Medicare
-              costs, and life choices from age 18 to 80.
+              costs, and life choices from when your career starts through age 80.
             </p>
           </div>
           <HeroStats projection={projection} risk={risk} />
@@ -108,7 +108,7 @@ function App() {
 
         <div id="setup" className="space-y-6">
           <ControlPanel scenario={scenario} onChange={updateScenario} onReset={handleReset} />
-          <CashflowBreakdown scenario={scenario} age={18} />
+          <CashflowBreakdown scenario={scenario} age={projection.startAge} />
         </div>
 
         <div id="timeline" className="space-y-6">
@@ -119,7 +119,6 @@ function App() {
               <TimelineChart
                 projection={projection}
                 choices={scenario.choices}
-                viewMode={scenario.viewMode}
                 onDropChoice={(type, age) => setPendingDrop({ type, age })}
                 onMoveChoice={moveChoice}
               />
@@ -128,6 +127,7 @@ function App() {
               <ChoicesList
                 choices={scenario.choices}
                 viewMode={scenario.viewMode}
+                graphStartAge={projection.startAge}
                 onRemove={removeChoice}
               />
             </div>

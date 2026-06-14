@@ -7,7 +7,7 @@ interface HeroStatsProps {
 }
 
 export function HeroStats({ projection, risk }: HeroStatsProps) {
-  const startRow = projection.rows.find((r) => r.age === 18) ?? projection.rows[0]
+  const startRow = projection.rows.find((r) => r.age === projection.startAge) ?? projection.rows[0]
   const final = projection.rows[projection.rows.length - 1]
   if (!final || !startRow) return null
 
@@ -44,7 +44,7 @@ export function HeroStats({ projection, risk }: HeroStatsProps) {
       <div
         className={`hero-stat ${startRow.netCash >= 0 ? 'hero-stat--teal' : 'hero-stat--warn'}`}
       >
-        <p className="hero-stat-label">Monthly net cash (age 18)</p>
+        <p className="hero-stat-label">Monthly net cash (age {projection.startAge})</p>
         <p className="hero-stat-value hero-stat-value--sm">{formatCompactMoney(startRow.netCash)}</p>
         <p className="hero-stat-sub">
           {projection.firstNegativeAge !== null
