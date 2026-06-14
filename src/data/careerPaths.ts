@@ -1,9 +1,23 @@
+import {
+  PROJECTION_END_AGE,
+  PROJECTION_START_AGE,
+  INVESTMENT_RETURN,
+  getDefaultPensionStartAge,
+  getDefaultServiceStartAge,
+  DEFAULT_SOCIAL_SECURITY_MONTHLY,
+  DEFAULT_MEDICARE_PREMIUM_MONTHLY,
+  DEFAULT_CIVILIAN_JOB_MONTHLY,
+  DEFAULT_PART_TIME_MONTHLY,
+} from './constants'
 import type { CareerPath } from '../types/financial'
 
-export const START_AGE = 18
-export const FULL_END_AGE = 62
-export const RETIREMENT_AGE = 42
-export const INVESTMENT_RETURN = 0.08
+export {
+  PROJECTION_START_AGE as START_AGE,
+  PROJECTION_END_AGE as FULL_END_AGE,
+  INVESTMENT_RETURN,
+  getDefaultPensionStartAge,
+  getDefaultServiceStartAge,
+}
 
 export interface CareerPathConfig {
   label: string
@@ -35,12 +49,41 @@ export const viewModeLabels: Record<string, string> = {
   '10': '10 years',
   '20': '20 years',
   '40': '40 years',
-  full: 'Full career',
+  full: 'Full life (to age 80)',
 }
 
-export const defaultAssumptions = {
-  tspContributionPercent: 5,
-  emergencyFundTarget: 6000,
-  housingAllowance: 0,
-  retirementPensionMonthly: 0,
+export function createDefaultAssumptions(careerPath: CareerPath) {
+  return {
+    tspContributionPercent: 5,
+    emergencyFundTarget: 6000,
+    housingAllowance: 0,
+    serviceStartAge: getDefaultServiceStartAge(careerPath),
+    militaryRetirementAge: getDefaultPensionStartAge(careerPath),
+    pensionMonthlyOverride: 0,
+    postMilitaryPlan: 'civilian_job' as const,
+    postMilitaryIncome: DEFAULT_CIVILIAN_JOB_MONTHLY,
+    socialSecurityStartAge: 67,
+    socialSecurityMonthly: DEFAULT_SOCIAL_SECURITY_MONTHLY,
+    medicareStartAge: 65,
+    medicarePremiumMonthly: DEFAULT_MEDICARE_PREMIUM_MONTHLY,
+  }
+}
+
+export const POST_MILITARY_PLAN_LABELS: Record<string, string> = {
+  fully_retire: 'Fully retire (pension only)',
+  civilian_job: 'Civilian job',
+  part_time: 'Part-time work',
+  spouse_primary: 'Spouse becomes primary earner',
+  custom: 'Custom monthly income',
+}
+
+export function getPostMilitaryDefaultIncome(plan: string): number {
+  switch (plan) {
+    case 'civilian_job':
+      return DEFAULT_CIVILIAN_JOB_MONTHLY
+    case 'part_time':
+      return DEFAULT_PART_TIME_MONTHLY
+    default:
+      return 0
+  }
 }

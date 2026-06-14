@@ -1,5 +1,5 @@
 import type { FinancialProjection } from '../types/financial'
-import { formatMoney } from '../utils/financialModel'
+import { formatMoney, formatCompactMoney } from '../utils/formatMoney'
 import { Card, CardHeader } from './ui/Card'
 
 interface SummaryCardsProps {
@@ -26,12 +26,12 @@ export function SummaryCards({ projection, baseExpenses, startIncome }: SummaryC
     },
     {
       label: `Projected net worth at age ${projection.endAge}`,
-      value: formatMoney(final.projectedNetWorth),
+      value: formatCompactMoney(final.projectedNetWorth),
       tone:
         final.projectedNetWorth < 0 ? 'neg' : final.projectedNetWorth > 0 ? 'pos' : undefined,
     },
-    { label: 'Lifetime income', value: formatMoney(final.lifetimeIncome) },
-    { label: 'Lifetime expenses', value: formatMoney(final.lifetimeExpenses) },
+    { label: 'Lifetime income', value: formatCompactMoney(final.lifetimeIncome) },
+    { label: 'Lifetime expenses', value: formatCompactMoney(final.lifetimeExpenses) },
   ]
 
   return (

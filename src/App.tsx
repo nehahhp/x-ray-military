@@ -16,8 +16,12 @@ import { ScenarioManager } from './components/ScenarioManager'
 import { ScenarioComparisonPanel } from './components/ScenarioComparisonPanel'
 import { GlossaryPanel } from './components/GlossaryPanel'
 import { ReportPreview } from './components/ReportPreview'
+import { CashflowBreakdown } from './components/CashflowBreakdown'
+import { MonteCarloPanel } from './components/MonteCarloPanel'
+import { ChallengeMode } from './components/ChallengeMode'
+import { DragHelpAnimation } from './components/DragHelpAnimation'
 import type { ChoiceType, LifeChoice, SavedScenario, ScenarioState } from './types/financial'
-import { computeProjection, createDefaultScenario } from './utils/financialModel'
+import { computeProjection, createDefaultScenario, mergeScenarioDefaults } from './utils/financialModel'
 import { computeRiskScore } from './utils/riskEngine'
 import { buildXRaySummary, generateRecommendations } from './utils/recommendationEngine'
 import { compareScenarios } from './utils/scenarioComparison'
@@ -80,110 +84,114 @@ function App() {
 
   const handleLoad = (saved: SavedScenario) => {
     const { id: _id, savedAt: _savedAt, ...state } = saved
-    setScenario(state)
+    setScenario(mergeScenarioDefaults(state))
   }
 
   const refreshSaved = () => setSavedScenarios(loadSavedScenarios())
 
   return (
     <>
-    <AppLayout onPrint={() => window.print()}>
-      <div id="overview" className="space-y-6">
-        <div>
-          <h2 className="text-2xl font-semibold text-gray-900 sm:text-3xl">
-            Plan your financial life path
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm sm:text-base" style={{ color: 'var(--color-muted)' }}>
-            See how career and life choices interact — income, expenses, cashflow, and long-term
-            net worth from age 18 onward.
-          </p>
+      <AppLayout onPrint={() => window.print()}>
+        <div id="overview" className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-semibold text-gray-900 sm:text-3xl">
+              Plan your financial life path
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm sm:text-base" style={{ color: 'var(--color-muted)' }}>
+              Model active-duty pay, spouse income, retirement pension, Social Security, Medicare
+              costs, and life choices from age 18 to 80.
+            </p>
+          </div>
+          <HeroStats projection={projection} risk={risk} />
+          <OnboardingSection />
         </div>
-        <HeroStats projection={projection} risk={risk} />
-        <OnboardingSection />
-      </div>
 
-      <div id="setup">
-        <ControlPanel scenario={scenario} onChange={updateScenario} onReset={handleReset} />
-      </div>
-
-      <div id="timeline" className="space-y-6">
-        <ChoicePalette onDragStart={() => {}} />
-        <div className="content-grid">
-          <div className="content-main">
-            <TimelineChart
-              projection={projection}
-              choices={scenario.choices}
-              viewMode={scenario.viewMode}
-              onDropChoice={(type, age) => setPendingDrop({ type, age })}
-              onMoveChoice={moveChoice}
-            />
-          </div>
-          <div className="content-aside">
-            <ChoicesList
-              choices={scenario.choices}
-              viewMode={scenario.viewMode}
-              onRemove={removeChoice}
-            />
-          </div>
+        <div id="setup" className="space-y-6">
+          <ControlPanel scenario={scenario} onChange={updateScenario} onReset={handleReset} />
+          <CashflowBreakdown scenario={scenario} age={18} />
         </div>
-      </div>
 
-      <div id="analysis" className="space-y-6">
-        <FinancialXRay xray={xray} />
-        <div className="content-grid">
-          <div className="content-main space-y-6">
-            <AnnualSnapshotTable projection={projection} />
-          </div>
-          <div className="content-aside space-y-6">
-            <SummaryCards
-              projection={projection}
-              baseExpenses={scenario.customBaseExpenses}
-              startIncome={scenario.customStartIncome}
-            />
-            <RiskPanel risk={risk} />
-            <RecommendationPanel recommendations={recommendations.slice(0, 5)} />
+        <div id="timeline" className="space-y-6">
+          <DragHelpAnimation />
+          <ChoicePalette onDragStart={() => {}} />
+          <div className="content-grid">
+            <div className="content-main">
+              <TimelineChart
+                projection={projection}
+                choices={scenario.choices}
+                viewMode={scenario.viewMode}
+                onDropChoice={(type, age) => setPendingDrop({ type, age })}
+                onMoveChoice={moveChoice}
+              />
+            </div>
+            <div className="content-aside">
+              <ChoicesList
+                choices={scenario.choices}
+                viewMode={scenario.viewMode}
+                onRemove={removeChoice}
+              />
+            </div>
           </div>
         </div>
-      </div>
 
-      <div id="scenarios" className="two-col">
-        <ScenarioManager
-          scenario={scenario}
-          onLoad={handleLoad}
-          onRefresh={refreshSaved}
-          compareA={compareA}
-          compareB={compareB}
-          onCompareAChange={setCompareA}
-          onCompareBChange={setCompareB}
-          savedCount={savedScenarios.length}
-        />
-        <ScenarioComparisonPanel comparison={comparison} />
-      </div>
-
-      <div id="resources" className="two-col">
-        <GlossaryPanel />
-        <div className="card flex flex-col justify-center gap-3">
-          <h2 className="card-title">Export summary</h2>
-          <p className="card-desc">
-            Generate a printable report with assumptions, choices, risk score, recommendations, and
-            annual snapshot.
-          </p>
-          <button type="button" className="btn-primary w-fit" onClick={() => window.print()}>
-            Generate report →
-          </button>
+        <div id="analysis" className="space-y-6">
+          <MonteCarloPanel monteCarlo={projection.monteCarlo} />
+          <FinancialXRay xray={xray} />
+          <div className="content-grid">
+            <div className="content-main space-y-6">
+              <AnnualSnapshotTable projection={projection} />
+            </div>
+            <div className="content-aside space-y-6">
+              <SummaryCards
+                projection={projection}
+                baseExpenses={scenario.customBaseExpenses}
+                startIncome={scenario.customStartIncome}
+              />
+              <RiskPanel risk={risk} />
+              <RecommendationPanel recommendations={recommendations.slice(0, 5)} />
+            </div>
+          </div>
         </div>
-      </div>
 
-      {pendingDrop && (
-        <CostModal
-          type={pendingDrop.type}
-          age={pendingDrop.age}
-          onConfirm={addChoice}
-          onClose={() => setPendingDrop(null)}
-        />
-      )}
+        <ChallengeMode scenario={scenario} onApply={setScenario} />
 
-    </AppLayout>
+        <div id="scenarios" className="two-col">
+          <ScenarioManager
+            scenario={scenario}
+            onLoad={handleLoad}
+            onRefresh={refreshSaved}
+            compareA={compareA}
+            compareB={compareB}
+            onCompareAChange={setCompareA}
+            onCompareBChange={setCompareB}
+            savedCount={savedScenarios.length}
+          />
+          <ScenarioComparisonPanel comparison={comparison} />
+        </div>
+
+        <div id="resources" className="two-col">
+          <GlossaryPanel />
+          <div className="card flex flex-col justify-center gap-3">
+            <h2 className="card-title">Export summary</h2>
+            <p className="card-desc">
+              Generate a printable report with assumptions, choices, risk score, Monte Carlo range,
+              and annual snapshot.
+            </p>
+            <button type="button" className="btn-primary w-fit" onClick={() => window.print()}>
+              Generate report →
+            </button>
+          </div>
+        </div>
+
+        {pendingDrop && (
+          <CostModal
+            type={pendingDrop.type}
+            age={pendingDrop.age}
+            onConfirm={addChoice}
+            onClose={() => setPendingDrop(null)}
+          />
+        )}
+      </AppLayout>
 
       <ReportPreview
         scenario={scenario}

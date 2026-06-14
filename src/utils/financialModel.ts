@@ -1,21 +1,27 @@
 import {
+  START_AGE,
   FULL_END_AGE,
   INVESTMENT_RETURN,
-  RETIREMENT_AGE,
-  START_AGE,
   careerPaths,
+  createDefaultAssumptions,
 } from '../data/careerPaths'
 import type {
   AnnualRow,
+  CashflowBreakdownLine,
   FinancialProjection,
   LifeChoice,
   ScenarioState,
   ViewMode,
 } from '../types/financial'
+import { formatMoney } from './formatMoney'
+import {
+  calculatePensionMonthly,
+  getPostMilitaryIncome,
+  getSpouseIncomeAtAge,
+} from './incomeModel'
+import { runMonteCarlo } from './monteCarlo'
 
-export function formatMoney(value: number): string {
-  return '$' + Math.round(value).toLocaleString()
-}
+export { formatMoney, formatCompactMoney, formatChartAxis, pickChartScale } from './formatMoney'
 
 export function getViewEndAge(viewMode: ViewMode): number {
   if (viewMode === 'full') return FULL_END_AGE
@@ -28,6 +34,7 @@ export function getChoiceDurationYears(type: LifeChoice['type']): number | null 
     car: 5,
     child: 18,
     emergency: 1,
+    spouse_pause_work: 2,
   }
   return durations[type] ?? null
 }
@@ -43,46 +50,23 @@ export function getChoiceEndAge(choice: LifeChoice): number | null {
   return choice.age + choice.durationYears
 }
 
-function getSpouseIncomeAtAge(choices: LifeChoice[], age: number): number {
-  const relationshipEvents = choices
-    .map((choice, index) => ({ ...choice, originalIndex: index }))
-    .filter(
-      (choice) =>
-        choice.age <= age &&
-        (choice.type === 'marriage' || choice.type === 'divorce'),
-    )
-    .sort((a, b) => {
-      if (a.age !== b.age) return a.age - b.age
-      return a.originalIndex - b.originalIndex
-    })
-
-  const activeMarriageSpouseIncomes: number[] = []
-
-  relationshipEvents.forEach((choice) => {
-    if (choice.type === 'marriage') {
-      activeMarriageSpouseIncomes.push(choice.spouseIncome ?? 0)
-    }
-    if (choice.type === 'divorce') {
-      activeMarriageSpouseIncomes.pop()
-    }
-  })
-
-  return activeMarriageSpouseIncomes.reduce((sum, income) => sum + income, 0)
-}
-
-function getPersonalIncomeAtAge(
+function getActiveDutyIncomeAtAge(
   careerPath: ScenarioState['careerPath'],
   customStartIncome: number,
+  serviceStartAge: number,
   age: number,
 ): number {
+  if (age < serviceStartAge) return 0
+
   const path = careerPaths[careerPath]
+  const startAge = serviceStartAge
 
   if (age <= 35) {
-    return customStartIncome + (age - START_AGE) * path.yearlyGrowthUntil35
+    return customStartIncome + (age - startAge) * path.yearlyGrowthUntil35
   }
 
   const incomeAt35 =
-    customStartIncome + (35 - START_AGE) * path.yearlyGrowthUntil35
+    customStartIncome + (35 - startAge) * path.yearlyGrowthUntil35
   return incomeAt35 + (age - 35) * path.yearlyGrowthAfter35
 }
 
@@ -90,6 +74,89 @@ function getChoiceExpensesAtAge(choices: LifeChoice[], age: number): number {
   return choices
     .filter((choice) => isChoiceActiveAtAge(choice, age))
     .reduce((sum, choice) => sum + choice.monthlyCost, 0)
+}
+
+function buildAnnualRow(
+  state: ScenarioState,
+  age: number,
+  lifetimeIncome: number,
+  lifetimeExpenses: number,
+  pensionMonthly: number,
+) {
+  const { assumptions } = state
+  const activeDuty =
+    age < assumptions.militaryRetirementAge
+      ? getActiveDutyIncomeAtAge(
+          state.careerPath,
+          state.customStartIncome,
+          assumptions.serviceStartAge,
+          age,
+        )
+      : 0
+
+  const militaryPension =
+    age >= assumptions.militaryRetirementAge ? pensionMonthly : 0
+
+  const { spouseIncome, survivorBenefit } = getSpouseIncomeAtAge(state.choices, age)
+
+  const postMil =
+    age >= assumptions.militaryRetirementAge
+      ? getPostMilitaryIncome(assumptions.postMilitaryPlan, assumptions.postMilitaryIncome)
+      : 0
+
+  const socialSecurity =
+    age >= assumptions.socialSecurityStartAge ? assumptions.socialSecurityMonthly : 0
+
+  const housingAllowance =
+    age < assumptions.militaryRetirementAge ? assumptions.housingAllowance : 0
+
+  const grossIncome =
+    activeDuty +
+    militaryPension +
+    postMil +
+    socialSecurity +
+    spouseIncome +
+    survivorBenefit +
+    housingAllowance
+
+  const baselineExpenses = state.customBaseExpenses
+  const choiceExpenses = getChoiceExpensesAtAge(state.choices, age)
+  const medicarePremium =
+    age >= assumptions.medicareStartAge ? assumptions.medicarePremiumMonthly : 0
+
+  const afterChoiceExpenses = baselineExpenses + choiceExpenses + medicarePremium
+  const tspContribution = (activeDuty * assumptions.tspContributionPercent) / 100
+
+  const annualGrossIncome = grossIncome * 12
+  const annualExpenses = afterChoiceExpenses * 12
+  const annualTsp = tspContribution * 12
+  const annualNetBeforeGrowth = (grossIncome - afterChoiceExpenses - tspContribution) * 12
+
+  return {
+    age,
+    grossIncome,
+    activeDutyIncome: activeDuty,
+    militaryPension,
+    postMilitaryIncome: postMil,
+    socialSecurity,
+    spouseIncome,
+    survivorBenefit,
+    housingAllowance,
+    baselineExpenses,
+    choiceExpenses,
+    medicarePremium,
+    afterChoiceExpenses,
+    tspContribution,
+    annualGrossIncome,
+    annualExpenses,
+    lifetimeIncome: lifetimeIncome + annualGrossIncome,
+    lifetimeExpenses: lifetimeExpenses + annualExpenses + annualTsp,
+    income: grossIncome,
+    personalIncome: activeDuty + postMil,
+    pensionIncome: militaryPension,
+    annualNetBeforeGrowth,
+    annualTsp,
+  }
 }
 
 export function computeProjection(state: ScenarioState): FinancialProjection {
@@ -102,75 +169,58 @@ export function computeProjection(state: ScenarioState): FinancialProjection {
   let lowestMonthlyCashflow = Infinity
   let firstNegativeAge: number | null = null
 
+  const retirementAge = state.assumptions.militaryRetirementAge
+  const activeDutyAtRetirement = getActiveDutyIncomeAtAge(
+    state.careerPath,
+    state.customStartIncome,
+    state.assumptions.serviceStartAge,
+    retirementAge,
+  )
+  const pensionMonthly = calculatePensionMonthly(
+    activeDutyAtRetirement,
+    state.assumptions.pensionMonthlyOverride,
+  )
+
   for (let age = START_AGE; age <= endAge; age++) {
-    const personalIncome = getPersonalIncomeAtAge(
-      state.careerPath,
-      state.customStartIncome,
+    const partial = buildAnnualRow(
+      state,
       age,
+      lifetimeIncome,
+      lifetimeExpenses,
+      pensionMonthly,
     )
-    const spouseIncome = getSpouseIncomeAtAge(state.choices, age)
-    const housingAllowance = state.assumptions.housingAllowance
-    const pensionIncome =
-      age >= RETIREMENT_AGE ? state.assumptions.retirementPensionMonthly : 0
 
-    const income = personalIncome + spouseIncome + housingAllowance + pensionIncome
+    lifetimeIncome = partial.lifetimeIncome
+    lifetimeExpenses = partial.lifetimeExpenses
 
-    const baselineExpenses = state.customBaseExpenses
-    const choiceExpenses = getChoiceExpensesAtAge(state.choices, age)
-    const afterChoiceExpenses = baselineExpenses + choiceExpenses
-
-    const tspContribution =
-      (personalIncome * state.assumptions.tspContributionPercent) / 100
-
-    const netCash = income - afterChoiceExpenses - tspContribution
-
-    const annualIncome = income * 12
-    const annualExpenses = afterChoiceExpenses * 12
-    const annualNetCash = netCash * 12
-    const annualTsp = tspContribution * 12
+    const netCash = partial.grossIncome - partial.afterChoiceExpenses - partial.tspContribution
+    const totalDeductions = partial.tspContribution + partial.afterChoiceExpenses
+    const annualNetCash = partial.annualNetBeforeGrowth
 
     const investmentGrowth =
       projectedNetWorth > 0 ? projectedNetWorth * INVESTMENT_RETURN : 0
 
-    // Positive savings and TSP contributions grow net worth; deficits draw it down
     projectedNetWorth =
-      projectedNetWorth + investmentGrowth + annualNetCash + annualTsp
-
-    lifetimeIncome += annualIncome
-    lifetimeExpenses += annualExpenses + annualTsp
+      projectedNetWorth + investmentGrowth + annualNetCash + partial.annualTsp
 
     if (netCash < 0) {
       yearsWithNegativeCashflow++
       if (firstNegativeAge === null) firstNegativeAge = age
     }
-
-    if (netCash < lowestMonthlyCashflow) {
-      lowestMonthlyCashflow = netCash
-    }
+    if (netCash < lowestMonthlyCashflow) lowestMonthlyCashflow = netCash
 
     rows.push({
-      age,
-      income,
-      personalIncome,
-      spouseIncome,
-      housingAllowance,
-      pensionIncome,
-      baselineExpenses,
-      choiceExpenses,
-      afterChoiceExpenses,
-      tspContribution,
+      ...partial,
+      totalDeductions,
       netCash,
-      annualIncome,
-      annualExpenses,
       annualNetCash,
       investmentGrowth,
       projectedNetWorth,
-      lifetimeIncome,
-      lifetimeExpenses,
     })
   }
 
   const finalRow = rows[rows.length - 1]
+  const monteCarlo = runMonteCarlo(state, endAge, pensionMonthly)
 
   return {
     rows,
@@ -182,7 +232,56 @@ export function computeProjection(state: ScenarioState): FinancialProjection {
     finalNetWorth: finalRow?.projectedNetWorth ?? 0,
     lifetimeIncome: finalRow?.lifetimeIncome ?? 0,
     lifetimeExpenses: finalRow?.lifetimeExpenses ?? 0,
+    pensionStartAge: state.assumptions.militaryRetirementAge,
+    monteCarlo,
   }
+}
+
+export function getCashflowBreakdown(
+  state: ScenarioState,
+  age: number = START_AGE,
+): CashflowBreakdownLine[] {
+  const projection = computeProjection({ ...state, viewMode: 'full' })
+  const row = projection.rows.find((r) => r.age === age) ?? projection.rows[0]
+  if (!row) return []
+
+  const lines: CashflowBreakdownLine[] = [
+    { label: 'Active-duty pay', amount: row.activeDutyIncome, type: 'income' },
+  ]
+
+  if (row.militaryPension > 0)
+    lines.push({ label: 'Military pension', amount: row.militaryPension, type: 'income' })
+  if (row.postMilitaryIncome > 0)
+    lines.push({ label: 'Post-military income', amount: row.postMilitaryIncome, type: 'income' })
+  if (row.socialSecurity > 0)
+    lines.push({ label: 'Social Security (est.)', amount: row.socialSecurity, type: 'income' })
+  if (row.spouseIncome > 0)
+    lines.push({ label: 'Spouse income', amount: row.spouseIncome, type: 'income' })
+  if (row.survivorBenefit > 0)
+    lines.push({ label: 'Survivor benefit (est.)', amount: row.survivorBenefit, type: 'income' })
+  if (row.housingAllowance > 0)
+    lines.push({ label: 'Housing allowance (BAH)', amount: row.housingAllowance, type: 'income' })
+
+  lines.push({ label: 'Gross household income', amount: row.grossIncome, type: 'total' })
+
+  if (row.tspContribution > 0)
+    lines.push({
+      label: `TSP contribution (${state.assumptions.tspContributionPercent}%)`,
+      amount: -row.tspContribution,
+      type: 'deduction',
+    })
+
+  lines.push({ label: 'Base living expenses', amount: -row.baselineExpenses, type: 'expense' })
+
+  if (row.choiceExpenses > 0)
+    lines.push({ label: 'Life choice expenses', amount: -row.choiceExpenses, type: 'expense' })
+
+  if (row.medicarePremium > 0)
+    lines.push({ label: 'Medicare premium (est.)', amount: -row.medicarePremium, type: 'expense' })
+
+  lines.push({ label: 'Monthly net cash', amount: row.netCash, type: 'total' })
+
+  return lines
 }
 
 export function createDefaultScenario(
@@ -196,18 +295,21 @@ export function createDefaultScenario(
     customBaseExpenses: path.baselineExpenses,
     viewMode: '10',
     choices: [],
-    assumptions: {
-      tspContributionPercent: 5,
-      emergencyFundTarget: 6000,
-      housingAllowance: 0,
-      retirementPensionMonthly: 0,
-    },
+    assumptions: createDefaultAssumptions(careerPath),
+  }
+}
+
+export function mergeScenarioDefaults(saved: ScenarioState): ScenarioState {
+  const defaults = createDefaultScenario(saved.careerPath)
+  return {
+    ...defaults,
+    ...saved,
+    assumptions: { ...defaults.assumptions, ...saved.assumptions },
   }
 }
 
 export function computeXRayMetrics(state: ScenarioState) {
   const projection = computeProjection(state)
-
   const pressureByType = new Map<string, number>()
   state.choices.forEach((choice) => {
     const current = pressureByType.get(choice.label) ?? 0
@@ -219,27 +321,19 @@ export function computeXRayMetrics(state: ScenarioState) {
   pressureByType.forEach((cost, label) => {
     if (cost > maxPressure) {
       maxPressure = cost
-      biggestPressure = `${label} ($${cost.toLocaleString()}/mo when active)`
+      biggestPressure = `${label} (${formatMoney(cost)}/mo when active)`
     }
   })
 
-  const avgNetCash =
-    projection.rows.reduce((sum, row) => sum + row.netCash, 0) /
-    Math.max(projection.rows.length, 1)
-
-  let strongestPositive = 'Steady military income baseline'
-  if (state.choices.some((c) => c.type === 'marriage' && (c.spouseIncome ?? 0) > 0)) {
-    strongestPositive = 'Spouse income adds meaningful household earnings'
-  }
+  let strongestPositive = 'Predictable military career income'
   if (state.assumptions.tspContributionPercent >= 10) {
-    strongestPositive = `TSP savings at ${state.assumptions.tspContributionPercent}% builds long-term wealth`
-  }
-  if (avgNetCash > 500 && projection.finalNetWorth > 100000) {
-    strongestPositive = 'Consistent positive cashflow supports growing net worth'
+    strongestPositive = `${state.assumptions.tspContributionPercent}% TSP builds long-term wealth`
+  } else if (state.choices.some((c) => (c.spouseIncome ?? 0) > 500)) {
+    strongestPositive = 'Dual-income household supports flexibility'
   }
 
   let wealthDirection: 'Growing' | 'Stable' | 'Declining' | 'At Risk' = 'Stable'
-  if (projection.finalNetWorth > 200000 && !projection.firstNegativeAge) {
+  if (projection.monteCarlo.expected > 200000 && !projection.firstNegativeAge) {
     wealthDirection = 'Growing'
   } else if (projection.finalNetWorth < 0) {
     wealthDirection = 'At Risk'

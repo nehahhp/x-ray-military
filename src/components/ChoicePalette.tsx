@@ -1,4 +1,4 @@
-import { choiceTypes, choiceDefinitions } from '../data/choices'
+import { choiceDefinitions } from '../data/choices'
 import type { ChoiceType } from '../types/financial'
 import { Card, CardHeader } from './ui/Card'
 
@@ -6,15 +6,20 @@ interface ChoicePaletteProps {
   onDragStart: (type: ChoiceType) => void
 }
 
-export function ChoicePalette({ onDragStart }: ChoicePaletteProps) {
+function ChoiceGroup({
+  title,
+  types,
+  onDragStart,
+}: {
+  title: string
+  types: ChoiceType[]
+  onDragStart: (type: ChoiceType) => void
+}) {
   return (
-    <Card>
-      <CardHeader
-        title="Life choices"
-        description="Drag an event onto the timeline, then select a cost preset or enter a custom amount."
-      />
-      <div className="flex flex-wrap gap-3">
-        {choiceTypes.map((type) => {
+    <div>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{title}</p>
+      <div className="flex flex-wrap gap-2">
+        {types.map((type) => {
           const def = choiceDefinitions[type]
           return (
             <div
@@ -32,6 +37,37 @@ export function ChoicePalette({ onDragStart }: ChoicePaletteProps) {
             </div>
           )
         })}
+      </div>
+    </div>
+  )
+}
+
+export function ChoicePalette({ onDragStart }: ChoicePaletteProps) {
+  return (
+    <Card>
+      <CardHeader
+        title="Life choices"
+        description="Drag an event onto the timeline. Life, spouse, and financial events are grouped below."
+      />
+      <div className="space-y-4">
+        <ChoiceGroup
+          title="Life events"
+          types={['college', 'house', 'car', 'marriage', 'child', 'divorce']}
+          onDragStart={onDragStart}
+        />
+        <ChoiceGroup
+          title="Spouse & work"
+          types={[
+            'spouse_starts_work',
+            'spouse_stops_work',
+            'spouse_income_change',
+            'spouse_pause_work',
+            'spouse_returns_work',
+            'loss_of_spouse',
+          ]}
+          onDragStart={onDragStart}
+        />
+        <ChoiceGroup title="Financial shocks" types={['emergency']} onDragStart={onDragStart} />
       </div>
     </Card>
   )

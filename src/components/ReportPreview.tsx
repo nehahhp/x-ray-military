@@ -79,7 +79,7 @@ export function ReportPreview({
             {projection.rows.map((row) => (
               <tr key={row.age} className="border-b">
                 <td className="py-1">{row.age}</td>
-                <td className="py-1 text-right">{formatMoney(row.annualIncome)}</td>
+                <td className="py-1 text-right">{formatMoney(row.annualGrossIncome)}</td>
                 <td className="py-1 text-right">
                   {formatMoney(row.annualExpenses + row.tspContribution * 12)}
                 </td>

@@ -31,7 +31,7 @@ export function AnnualSnapshotTable({ projection }: AnnualSnapshotTableProps) {
             {projection.rows.map((row) => (
               <tr key={row.age}>
                 <td className="font-medium text-gray-900">{row.age}</td>
-                <td className="text-right">{formatMoney(row.annualIncome)}</td>
+                <td className="text-right">{formatMoney(row.annualGrossIncome)}</td>
                 <td className="text-right">
                   {formatMoney(row.annualExpenses + row.tspContribution * 12)}
                 </td>

@@ -1,5 +1,5 @@
 import type { FinancialProjection, RiskScore } from '../types/financial'
-import { formatMoney } from '../utils/financialModel'
+import { formatCompactMoney } from '../utils/formatMoney'
 
 interface HeroStatsProps {
   projection: FinancialProjection
@@ -7,8 +7,9 @@ interface HeroStatsProps {
 }
 
 export function HeroStats({ projection, risk }: HeroStatsProps) {
+  const startRow = projection.rows.find((r) => r.age === 18) ?? projection.rows[0]
   const final = projection.rows[projection.rows.length - 1]
-  if (!final) return null
+  if (!final || !startRow) return null
 
   const riskHue =
     risk.score >= 80 ? 'hero-stat--teal' : risk.score >= 60 ? 'hero-stat--blue' : 'hero-stat--purple'
@@ -30,22 +31,25 @@ export function HeroStats({ projection, risk }: HeroStatsProps) {
       </div>
 
       <div className="hero-stat hero-stat--blue">
-        <p className="hero-stat-label">Projected net worth</p>
+        <p className="hero-stat-label">Net worth range (age {projection.monteCarlo.endAge})</p>
         <p className="hero-stat-value hero-stat-value--sm">
-          {formatMoney(final.projectedNetWorth)}
+          {formatCompactMoney(projection.monteCarlo.expected)}
         </p>
-        <p className="hero-stat-sub">At age {projection.endAge}</p>
+        <p className="hero-stat-sub">
+          {formatCompactMoney(projection.monteCarlo.conservative)} –{' '}
+          {formatCompactMoney(projection.monteCarlo.optimistic)}
+        </p>
       </div>
 
       <div
-        className={`hero-stat ${final.netCash >= 0 ? 'hero-stat--teal' : 'hero-stat--warn'}`}
+        className={`hero-stat ${startRow.netCash >= 0 ? 'hero-stat--teal' : 'hero-stat--warn'}`}
       >
-        <p className="hero-stat-label">Monthly net cash</p>
-        <p className="hero-stat-value hero-stat-value--sm">{formatMoney(final.netCash)}</p>
+        <p className="hero-stat-label">Monthly net cash (age 18)</p>
+        <p className="hero-stat-value hero-stat-value--sm">{formatCompactMoney(startRow.netCash)}</p>
         <p className="hero-stat-sub">
           {projection.firstNegativeAge !== null
             ? `Negative from age ${projection.firstNegativeAge}`
-            : 'Positive across view'}
+            : 'Positive in current view'}
         </p>
       </div>
     </div>

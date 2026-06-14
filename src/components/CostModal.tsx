@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { choiceDefinitions } from '../data/choices'
+import { choiceDefinitions, isIncomeOnlyChoice } from '../data/choices'
 import type { ChoiceType, LifeChoice } from '../types/financial'
 import { formatMoney, getChoiceDurationYears } from '../utils/financialModel'
 
@@ -13,9 +13,10 @@ interface CostModalProps {
 export function CostModal({ type, age, onConfirm, onClose }: CostModalProps) {
   const data = choiceDefinitions[type]
   const durationYears = getChoiceDurationYears(type)
+  const incomeOnly = isIncomeOnlyChoice(type)
   const [spouseIncome, setSpouseIncome] = useState(0)
 
-  const confirm = (monthlyCost: number, costLabel: string) => {
+  const confirmFromPreset = (monthlyCost: number, costLabel: string, presetSpouse?: number, survivor?: number) => {
     onConfirm({
       type,
       label: data.label,
@@ -23,15 +24,23 @@ export function CostModal({ type, age, onConfirm, onClose }: CostModalProps) {
       age,
       monthlyCost,
       costLabel,
-      spouseIncome: type === 'marriage' ? spouseIncome : undefined,
+      spouseIncome:
+        type === 'marriage'
+          ? spouseIncome
+          : incomeOnly && presetSpouse !== undefined
+            ? presetSpouse
+            : undefined,
+      survivorBenefitMonthly: type === 'loss_of_spouse' ? survivor : undefined,
       durationYears,
     })
     onClose()
   }
 
   const durationText = durationYears
-    ? ` This cost lasts ${data.durationLabel}.`
-    : ' This cost continues until removed or changed by another choice.'
+    ? ` This lasts ${data.durationLabel}.`
+    : incomeOnly
+      ? ' This updates income on the timeline.'
+      : ' This cost continues until removed or changed.'
 
   return (
     <div
@@ -47,7 +56,7 @@ export function CostModal({ type, age, onConfirm, onClose }: CostModalProps) {
             {data.icon} {data.label}
           </h2>
           <p className="mt-1 text-sm" style={{ color: 'var(--color-muted)' }}>
-            At age {age}. Choose monthly cost.{durationText}
+            At age {age}.{durationText}
           </p>
         </div>
 
@@ -55,9 +64,6 @@ export function CostModal({ type, age, onConfirm, onClose }: CostModalProps) {
           {type === 'marriage' && (
             <div className="rounded-xl bg-blue-50 p-4 ring-1 ring-blue-100">
               <p className="text-sm font-semibold text-gray-900">Optional spouse income / mo</p>
-              <p className="mt-0.5 text-xs" style={{ color: 'var(--color-muted)' }}>
-                Added from marriage age until divorce.
-              </p>
               <input
                 type="number"
                 min={0}
@@ -75,7 +81,14 @@ export function CostModal({ type, age, onConfirm, onClose }: CostModalProps) {
               <button
                 key={preset.name}
                 type="button"
-                onClick={() => confirm(preset.monthlyCost, preset.name)}
+                onClick={() =>
+                  confirmFromPreset(
+                    preset.monthlyCost,
+                    preset.name,
+                    type === 'marriage' ? spouseIncome : preset.spouseIncome,
+                    preset.survivorBenefitMonthly,
+                  )
+                }
                 className="flex w-full items-center justify-between rounded-xl border bg-gray-50 px-4 py-3.5 text-left transition-colors hover:border-blue-300 hover:bg-white"
                 style={{ borderColor: 'var(--color-border)' }}
               >
@@ -85,44 +98,43 @@ export function CostModal({ type, age, onConfirm, onClose }: CostModalProps) {
                     {preset.description}
                   </p>
                 </div>
-                <span className="text-sm font-bold text-blue-600">
-                  {formatMoney(preset.monthlyCost)}/mo
-                </span>
+                {!incomeOnly && (
+                  <span className="text-sm font-bold text-blue-600">
+                    {formatMoney(preset.monthlyCost)}/mo
+                  </span>
+                )}
+                {incomeOnly && preset.spouseIncome !== undefined && preset.spouseIncome > 0 && (
+                  <span className="text-sm font-bold text-emerald-600">
+                    +{formatMoney(preset.spouseIncome)}/mo
+                  </span>
+                )}
               </button>
             ))}
           </div>
 
-          <form
-            className="border-t pt-4"
-            style={{ borderColor: 'var(--color-border)' }}
-            onSubmit={(e) => {
-              e.preventDefault()
-              const cost = Number(
-                (e.currentTarget.elements.namedItem('customCost') as HTMLInputElement).value,
-              )
-              if (cost >= 0) confirm(cost, 'Custom')
-            }}
-          >
-            <p className="text-sm font-semibold text-gray-900">Custom monthly cost</p>
-            <div className="mt-2 flex gap-2">
-              <input
-                name="customCost"
-                type="number"
-                min={0}
-                placeholder="Enter amount"
-                className="input-field flex-1"
-              />
-              <button type="submit" className="btn-primary shrink-0">
-                Use
-              </button>
-            </div>
-          </form>
+          {!incomeOnly && (
+            <form
+              className="border-t pt-4"
+              style={{ borderColor: 'var(--color-border)' }}
+              onSubmit={(e) => {
+                e.preventDefault()
+                const cost = Number(
+                  (e.currentTarget.elements.namedItem('customCost') as HTMLInputElement).value,
+                )
+                if (cost >= 0) confirmFromPreset(cost, 'Custom')
+              }}
+            >
+              <p className="text-sm font-semibold text-gray-900">Custom monthly cost</p>
+              <div className="mt-2 flex gap-2">
+                <input name="customCost" type="number" min={0} placeholder="Enter amount" className="input-field flex-1" />
+                <button type="submit" className="btn-primary shrink-0">Use</button>
+              </div>
+            </form>
+          )}
         </div>
 
         <div className="border-t px-6 py-4" style={{ borderColor: 'var(--color-border)' }}>
-          <button type="button" onClick={onClose} className="btn-secondary w-full">
-            Cancel
-          </button>
+          <button type="button" onClick={onClose} className="btn-secondary w-full">Cancel</button>
         </div>
       </div>
     </div>

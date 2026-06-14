@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react'
 
 const navItems = [
-  { id: 'overview', label: 'Overview', icon: '◉' },
-  { id: 'setup', label: 'Setup', icon: '⚙' },
-  { id: 'timeline', label: 'Timeline', icon: '↗' },
-  { id: 'analysis', label: 'Analysis', icon: '◈' },
-  { id: 'scenarios', label: 'Scenarios', icon: '▣' },
-  { id: 'resources', label: 'Resources', icon: '?' },
+  { id: 'overview', label: 'Overview' },
+  { id: 'setup', label: 'Setup' },
+  { id: 'timeline', label: 'Timeline' },
+  { id: 'analysis', label: 'Analysis' },
+  { id: 'challenges', label: 'Challenges' },
+  { id: 'scenarios', label: 'Scenarios' },
+  { id: 'resources', label: 'Resources' },
 ]
 
 interface AppLayoutProps {
@@ -41,9 +42,6 @@ export function AppLayout({ children, onPrint }: AppLayoutProps) {
               className="nav-item"
               onClick={() => scrollTo(item.id)}
             >
-              <span className="nav-icon" aria-hidden>
-                {item.icon}
-              </span>
               {item.label}
             </button>
           ))}
@@ -67,22 +65,22 @@ export function AppLayout({ children, onPrint }: AppLayoutProps) {
 
       <div className="main-column">
         <Header onMenuClick={() => setMobileOpen(true)} onPrint={onPrint} />
+
+        <nav className="mobile-top-nav lg:hidden" aria-label="Section navigation">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="mobile-top-nav-item"
+              onClick={() => scrollTo(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
         <main className="main-content">{children}</main>
       </div>
-
-      <nav className="mobile-bottom-nav lg:hidden" aria-label="Quick navigation">
-        {navItems.slice(0, 4).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="bottom-nav-item"
-            onClick={() => scrollTo(item.id)}
-          >
-            <span aria-hidden>{item.icon}</span>
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </nav>
     </div>
   )
 }

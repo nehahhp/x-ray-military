@@ -41,7 +41,7 @@
   }
 
   .sidebar {
-    @apply fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r bg-white transition-transform duration-200 lg:static lg:translate-x-0;
+    @apply fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col border-r bg-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:overflow-y-auto;
     border-color: var(--color-border);
   }
 
@@ -128,23 +128,69 @@
   }
 
   .main-content {
-    @apply flex-1 space-y-6 px-4 py-6 pb-24 sm:px-6 lg:px-8 lg:pb-8;
+    @apply flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8;
     scroll-margin-top: 4rem;
   }
 
-  .mobile-bottom-nav {
-    @apply fixed inset-x-0 bottom-0 z-30 flex border-t bg-white;
+  .mobile-top-nav {
+    @apply sticky top-[72px] z-10 flex gap-1 overflow-x-auto border-b bg-white px-3 py-2;
     border-color: var(--color-border);
-    padding-bottom: env(safe-area-inset-bottom);
+    -webkit-overflow-scrolling: touch;
   }
 
-  .bottom-nav-item {
-    @apply flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium;
-    color: var(--color-muted);
+  .mobile-top-nav-item {
+    @apply shrink-0 rounded-full px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-blue-600;
   }
 
-  .bottom-nav-item span:first-child {
-    @apply text-base;
+  .drag-help-banner {
+    @apply flex flex-col gap-3 rounded-xl border bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between;
+    border-color: var(--color-border);
+  }
+
+  .drag-help-demo {
+    @apply relative mt-3 flex items-center gap-3;
+    min-height: 56px;
+  }
+
+  .drag-help-chip {
+    @apply rounded-lg border bg-gray-50 px-3 py-2 text-sm font-semibold shadow-sm;
+    animation: drag-chip 2.4s ease-in-out infinite;
+  }
+
+  .drag-help-cursor {
+    @apply text-xl;
+    animation: drag-cursor 2.4s ease-in-out infinite;
+  }
+
+  .drag-help-chart {
+    @apply relative h-12 flex-1 rounded-lg border bg-blue-50;
+    border-color: #c6d4ff;
+  }
+
+  .drag-help-line {
+    @apply absolute bottom-3 left-2 right-2 h-0.5 bg-blue-300;
+  }
+
+  .drag-help-drop {
+    @apply absolute bottom-4 text-lg;
+    animation: drag-drop 2.4s ease-in-out infinite;
+  }
+
+  @keyframes drag-chip {
+    0%, 100% { transform: translateX(0); opacity: 1; }
+    40% { transform: translateX(80px); opacity: 0.3; }
+    60% { transform: translateX(80px); opacity: 0; }
+  }
+
+  @keyframes drag-cursor {
+    0%, 100% { transform: translate(0, 0); }
+    40% { transform: translate(70px, 8px); }
+  }
+
+  @keyframes drag-drop {
+    0%, 55% { left: 8px; opacity: 0; }
+    70% { left: 65%; opacity: 1; }
+    100% { left: 65%; opacity: 1; }
   }
 
   .card {
@@ -413,7 +459,7 @@
 
   .sidebar,
   .top-header,
-  .mobile-bottom-nav,
+  .mobile-top-nav,
   .main-content {
     display: none !important;
   }

@@ -11,7 +11,7 @@ import {
 } from 'recharts'
 import type { ChoiceType, FinancialProjection, LifeChoice } from '../types/financial'
 import { START_AGE } from '../data/careerPaths'
-import { formatMoney, getViewEndAge } from '../utils/financialModel'
+import { formatMoney, formatChartAxis, pickChartScale, getViewEndAge } from '../utils/financialModel'
 import { Card, CardHeader } from './ui/Card'
 
 interface TimelineChartProps {
@@ -46,6 +46,11 @@ export function TimelineChart({
   )
 
   const visibleChoices = choices.filter((c) => c.age <= endAge)
+
+  const maxCash = Math.max(...chartData.flatMap((d) => [d.Income, d['After choices'], d['Net cash'], 0]))
+  const maxWorth = Math.max(...chartData.map((d) => d['Net worth']), 0)
+  const cashScale = pickChartScale(maxCash)
+  const worthScale = pickChartScale(maxWorth)
 
   const ageFromEvent = (clientX: number, rect: DOMRect): number => {
     const pct = (clientX - rect.left) / rect.width
@@ -91,8 +96,8 @@ export function TimelineChart({
             />
             <YAxis
               yAxisId="cash"
-              tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
-              width={48}
+              tickFormatter={(v) => formatChartAxis(Number(v), cashScale)}
+              width={52}
               tick={{ fontSize: 11, fill: '#525252' }}
               axisLine={false}
               tickLine={false}
@@ -100,8 +105,8 @@ export function TimelineChart({
             <YAxis
               yAxisId="worth"
               orientation="right"
-              tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
-              width={48}
+              tickFormatter={(v) => formatChartAxis(Number(v), worthScale)}
+              width={52}
               tick={{ fontSize: 11, fill: '#6929c4' }}
               axisLine={false}
               tickLine={false}

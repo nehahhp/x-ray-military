@@ -10,6 +10,19 @@ export type ChoiceType =
   | 'child'
   | 'divorce'
   | 'emergency'
+  | 'spouse_starts_work'
+  | 'spouse_stops_work'
+  | 'spouse_income_change'
+  | 'spouse_pause_work'
+  | 'spouse_returns_work'
+  | 'loss_of_spouse'
+
+export type PostMilitaryPlan =
+  | 'fully_retire'
+  | 'civilian_job'
+  | 'part_time'
+  | 'spouse_primary'
+  | 'custom'
 
 export interface LifeChoice {
   id: string
@@ -20,18 +33,30 @@ export interface LifeChoice {
   monthlyCost: number
   costLabel: string
   spouseIncome?: number
+  /** Income to restore after spouse_pause_work ends */
+  resumeSpouseIncome?: number
   durationYears?: number | null
+  /** Survivor benefit after loss_of_spouse (illustrative) */
+  survivorBenefitMonthly?: number
 }
 
 export interface MilitaryAssumptions {
-  /** Pre-tax TSP contribution as % of personal income (illustrative placeholder) */
   tspContributionPercent: number
-  /** Target emergency fund balance in dollars */
   emergencyFundTarget: number
-  /** Monthly BAH/housing allowance placeholder added to income */
   housingAllowance: number
-  /** Monthly pension/retirement income placeholder (starts at retirement age) */
-  retirementPensionMonthly: number
+  /** Age when military service begins */
+  serviceStartAge: number
+  /** Age when military retirement pension begins */
+  militaryRetirementAge: number
+  /** Override pension amount; 0 = auto-calculate from final active-duty pay */
+  pensionMonthlyOverride: number
+  postMilitaryPlan: PostMilitaryPlan
+  /** Custom or plan-specific post-military monthly income */
+  postMilitaryIncome: number
+  socialSecurityStartAge: number
+  socialSecurityMonthly: number
+  medicareStartAge: number
+  medicarePremiumMonthly: number
 }
 
 export interface ScenarioState {
@@ -51,23 +76,40 @@ export interface SavedScenario extends ScenarioState {
 
 export interface AnnualRow {
   age: number
-  income: number
-  personalIncome: number
+  /** Total gross household income before deductions */
+  grossIncome: number
+  activeDutyIncome: number
+  militaryPension: number
+  postMilitaryIncome: number
+  socialSecurity: number
   spouseIncome: number
+  survivorBenefit: number
   housingAllowance: number
-  pensionIncome: number
   baselineExpenses: number
   choiceExpenses: number
+  medicarePremium: number
   afterChoiceExpenses: number
   tspContribution: number
+  totalDeductions: number
   netCash: number
-  annualIncome: number
+  annualGrossIncome: number
   annualExpenses: number
   annualNetCash: number
   investmentGrowth: number
   projectedNetWorth: number
   lifetimeIncome: number
   lifetimeExpenses: number
+  /** @deprecated use grossIncome — kept for chart compatibility */
+  income: number
+  personalIncome: number
+  pensionIncome: number
+}
+
+export interface MonteCarloResult {
+  conservative: number
+  expected: number
+  optimistic: number
+  endAge: number
 }
 
 export interface FinancialProjection {
@@ -79,6 +121,8 @@ export interface FinancialProjection {
   finalNetWorth: number
   lifetimeIncome: number
   lifetimeExpenses: number
+  pensionStartAge: number
+  monteCarlo: MonteCarloResult
 }
 
 export type RiskLabel = 'Strong' | 'Watch' | 'Stressed' | 'High Risk'
@@ -130,4 +174,26 @@ export interface ScenarioComparison {
   riskB: RiskScore
   metrics: ScenarioComparisonMetric[]
   healthier: 'a' | 'b' | 'tie'
+}
+
+export interface ChallengeOption {
+  id: string
+  label: string
+  description: string
+  /** Partial scenario updates applied when chosen */
+  apply: (scenario: ScenarioState) => ScenarioState
+}
+
+export interface ChallengeDefinition {
+  id: string
+  title: string
+  story: string
+  icon: string
+  options: ChallengeOption[]
+}
+
+export interface CashflowBreakdownLine {
+  label: string
+  amount: number
+  type: 'income' | 'deduction' | 'expense' | 'total'
 }
